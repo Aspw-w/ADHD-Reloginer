@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.aspw.adhd_reloginer.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MixinCreativeInventoryScreen",
+    "MixinCreativeModeTab",
+    "IMinecraftClient",
+    "MixinDirectConnectScreen",
+    "MixinDisconnectedScreen",
+    "MixinClientPacketListener",
+    "MixinGameMenuScreen",
+    "MixinGui",
+    "MixinHotbarStorage",
+    "MixinItemGroupEntriesImpl",
+    "MixinMinecraftClient",
+    "MixinMultiplayerScreen"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  },
+  "mixins": [
+    "MixinClientConnection"
+  ]
+}

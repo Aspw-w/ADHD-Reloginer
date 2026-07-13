@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "adhd_reloginer",
+  "version": "${version}",
+  "name": "ADHD Reloginer",
+  "description": "",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/adhd_reloginer/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-datagen": [
+      "net.aspw.adhd_reloginer.client.Adhd_reloginerDataGenerator"
+    ],
+    "client": [
+      "net.aspw.adhd_reloginer.client.Adhd_reloginerClient"
+    ],
+    "modmenu": [
+      "net.aspw.adhd_reloginer.client.integration.AdhdReloginerModMenuApi"
+    ],
+    "main": [
+      "net.aspw.adhd_reloginer.Adhd_reloginer"
+    ]
+  },
+  "mixins": [
+    "adhd_reloginer.mixins.json",
+    {
+      "config": "adhd_reloginer.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
