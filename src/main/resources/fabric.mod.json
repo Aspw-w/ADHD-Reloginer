@@ -3,9 +3,13 @@
   "id": "adhd_reloginer",
   "version": "${version}",
   "name": "ADHD Reloginer",
-  "description": "",
-  "authors": [],
-  "contact": {},
+  "description": "Minecraft Simple Account Switcher Mod for Fabric",
+  "authors": [
+    "Aspw"
+  ],
+  "contact": {
+    "homepage": "https://okamabeauty.net/"
+  },
   "license": "All-Rights-Reserved",
   "icon": "assets/adhd_reloginer/icon.png",
   "environment": "client",
