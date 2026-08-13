@@ -75,6 +75,7 @@ public final class AdhdReloginerConfig {
             loaded.disconnectedScreenButtonsEnabled = readBoolean(root, "disconnectedScreenButtonsEnabled", defaults.disconnectedScreenButtonsEnabled);
             loaded.proxyFeaturesEnabled = readBoolean(root, "proxyFeaturesEnabled", defaults.proxyFeaturesEnabled);
             loaded.proxySpec = readString(root, "proxySpec", defaults.proxySpec);
+            loaded.gomiAltsApiKey = readString(root, "gomiAltsApiKey", defaults.gomiAltsApiKey);
             loaded.windowTitleDetailsEnabled = readBoolean(root, "windowTitleDetailsEnabled", defaults.windowTitleDetailsEnabled);
             return loaded;
         } catch (IOException | JsonParseException exception) {
@@ -97,6 +98,11 @@ public final class AdhdReloginerConfig {
 
     public static void setProxySpec(String proxySpec) {
         data.proxySpec = proxySpec == null ? "" : proxySpec;
+        save();
+    }
+
+    public static void setGomiAltsApiKey(String apiKey) {
+        data.gomiAltsApiKey = apiKey == null ? "" : apiKey;
         save();
     }
 
@@ -160,6 +166,8 @@ public final class AdhdReloginerConfig {
         public boolean proxyFeaturesEnabled = true;
         @SerializedName("proxySpec")
         public String proxySpec = "";
+        @SerializedName("gomiAltsApiKey")
+        public String gomiAltsApiKey = "";
         @SerializedName("windowTitleDetailsEnabled")
         public boolean windowTitleDetailsEnabled = true;
 
@@ -175,6 +183,7 @@ public final class AdhdReloginerConfig {
             copy.disconnectedScreenButtonsEnabled = this.disconnectedScreenButtonsEnabled;
             copy.proxyFeaturesEnabled = this.proxyFeaturesEnabled;
             copy.proxySpec = this.proxySpec;
+            copy.gomiAltsApiKey = this.gomiAltsApiKey;
             copy.windowTitleDetailsEnabled = this.windowTitleDetailsEnabled;
             return copy;
         }

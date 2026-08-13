@@ -2,6 +2,7 @@ package net.aspw.adhd_reloginer.client.mixin;
 
 import net.aspw.adhd_reloginer.client.config.AdhdReloginerConfig;
 import net.aspw.adhd_reloginer.client.util.AltMan;
+import net.aspw.adhd_reloginer.client.util.GomiAltsApi;
 import net.aspw.adhd_reloginer.client.util.LastServerRememberer;
 import net.aspw.adhd_reloginer.client.util.ProxyManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -66,6 +67,10 @@ public class MixinMultiplayerScreen extends Screen {
     private static final String MICROSOFT_LOGIN_TEXT = "MS Login";
     @Unique
     private static final String RESTORE_TEXT = "Restore";
+    @Unique
+    private static final String GOMI_UNBAN_TEXT = "Gomi Unban";
+    @Unique
+    private static final String GOMI_BANNED_TEXT = "Gomi Banned";
 
     @Unique
     private Button clipboardLoginButton;
@@ -79,6 +84,12 @@ public class MixinMultiplayerScreen extends Screen {
     private Button proxyConnectButton;
     @Unique
     private EditBox proxyInputBox;
+    @Unique
+    private Button gomiUnbanButton;
+    @Unique
+    private Button gomiBannedButton;
+    @Unique
+    private EditBox gomiApiKeyInputBox;
 
     @Unique
     private Button activeLoginButton;
@@ -107,6 +118,9 @@ public class MixinMultiplayerScreen extends Screen {
         restoreTokenButton = null;
         proxyConnectButton = null;
         proxyInputBox = null;
+        gomiUnbanButton = null;
+        gomiBannedButton = null;
+        gomiApiKeyInputBox = null;
         activeLoginButton = null;
         savedMicrosoftAccounts = new ArrayList<>(AltMan.getSavedMicrosoftAccounts());
         savedAccountScrollOffset = 0;
@@ -139,6 +153,34 @@ public class MixinMultiplayerScreen extends Screen {
             proxyInputBox.setValue(AdhdReloginerConfig.get().proxySpec);
             proxyInputBox.setResponder(AdhdReloginerConfig::setProxySpec);
         }
+
+        gomiUnbanButton = this.addRenderableWidget(Button.builder(
+                Component.literal(GOMI_UNBAN_TEXT),
+                button -> {
+                    if (!isLoggingIn && !isRestoring) {
+                        performGomiLogin(GomiAltsApi.Pool.UNBAN, gomiUnbanButton, GOMI_UNBAN_TEXT);
+                    }
+                }
+        ).bounds(0, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+
+        gomiBannedButton = this.addRenderableWidget(Button.builder(
+                Component.literal(GOMI_BANNED_TEXT),
+                button -> {
+                    if (!isLoggingIn && !isRestoring) {
+                        performGomiLogin(GomiAltsApi.Pool.BANNED, gomiBannedButton, GOMI_BANNED_TEXT);
+                    }
+                }
+        ).bounds(0, 0, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+
+        gomiApiKeyInputBox = this.addRenderableWidget(new EditBox(this.font, 0, 0, PROXY_INPUT_WIDTH, BUTTON_HEIGHT, Component.literal("GomiAlts API key")));
+        gomiApiKeyInputBox.setMaxLength(512);
+        gomiApiKeyInputBox.setHint(Component.literal("GomiAlts API key"));
+        gomiApiKeyInputBox.addFormatter((value, offset) -> FormattedCharSequence.forward("*".repeat(value.length()), Style.EMPTY));
+        gomiApiKeyInputBox.setValue(AdhdReloginerConfig.get().gomiAltsApiKey);
+        gomiApiKeyInputBox.setResponder(value -> {
+            AdhdReloginerConfig.setGomiAltsApiKey(value);
+            updateGomiButtonsActive();
+        });
 
         clipboardLoginButton = this.addRenderableWidget(Button.builder(
                 Component.literal(CLIP_LOGIN_TEXT),
@@ -203,10 +245,53 @@ public class MixinMultiplayerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean dblClick) {
+        if (handleGomiButtonClick(gomiUnbanButton, event, dblClick)
+                || handleGomiButtonClick(gomiBannedButton, event, dblClick)
+                || handleGomiApiKeyClick(event, dblClick)) {
+            return true;
+        }
         if (handleSavedMicrosoftAccountClick(event, dblClick)) {
             return true;
         }
         return super.mouseClicked(event, dblClick);
+    }
+
+    @Unique
+    private boolean handleGomiButtonClick(Button button, MouseButtonEvent event, boolean dblClick) {
+        if (button == null
+                || !button.active
+                || !button.visible
+                || !button.isMouseOver(event.x(), event.y())
+                || !button.mouseClicked(event, dblClick)) {
+            return false;
+        }
+
+        if (button.shouldTakeFocusAfterInteraction()) {
+            this.setFocused(button);
+            if (event.button() == 0) {
+                this.setDragging(true);
+            }
+        }
+        return true;
+    }
+
+    @Unique
+    private boolean handleGomiApiKeyClick(MouseButtonEvent event, boolean dblClick) {
+        if (gomiApiKeyInputBox == null
+                || !gomiApiKeyInputBox.active
+                || !gomiApiKeyInputBox.isVisible()
+                || !gomiApiKeyInputBox.isMouseOver(event.x(), event.y())
+                || !gomiApiKeyInputBox.mouseClicked(event, dblClick)) {
+            return false;
+        }
+
+        if (gomiApiKeyInputBox.shouldTakeFocusAfterInteraction()) {
+            this.setFocused(gomiApiKeyInputBox);
+            if (event.button() == 0) {
+                this.setDragging(true);
+            }
+        }
+        return true;
     }
 
     @Override
@@ -276,6 +361,34 @@ public class MixinMultiplayerScreen extends Screen {
                 exception.printStackTrace();
             }
         }, "multiplayer-free-alt-login").start();
+    }
+
+    @Unique
+    private void performGomiLogin(GomiAltsApi.Pool pool, Button targetButton, String defaultText) {
+        String apiKey = gomiApiKeyInputBox == null ? "" : gomiApiKeyInputBox.getValue();
+        AdhdReloginerConfig.setGomiAltsApiKey(apiKey);
+        beginLogin(targetButton);
+        if (targetButton != null) {
+            targetButton.setMessage(Component.literal("Buying"));
+        }
+
+        new Thread(() -> {
+            try {
+                String token = GomiAltsApi.purchaseToken(apiKey, pool);
+                boolean success = AltMan.loginWithToken(token, true);
+                minecraft.execute(() -> {
+                    if (success) {
+                        refreshSavedMicrosoftAccounts();
+                        finishLoginSuccess(targetButton, defaultText);
+                    } else {
+                        finishLoginFailed(targetButton, defaultText);
+                    }
+                });
+            } catch (Exception exception) {
+                minecraft.execute(() -> finishLoginFailed(targetButton, defaultText));
+                exception.printStackTrace();
+            }
+        }, "multiplayer-gomialts-login").start();
     }
 
     @Unique
@@ -416,6 +529,20 @@ public class MixinMultiplayerScreen extends Screen {
         }
         if (proxyConnectButton != null) proxyConnectButton.active = active && !isProxyConnecting;
         if (proxyInputBox != null) proxyInputBox.active = active && !isProxyConnecting && !ProxyManager.isProxyActive();
+        if (gomiApiKeyInputBox != null) gomiApiKeyInputBox.active = active;
+        updateGomiButtonsActive(active);
+    }
+
+    @Unique
+    private void updateGomiButtonsActive() {
+        updateGomiButtonsActive(!isLoggingIn && !isRestoring && !isProxyConnecting);
+    }
+
+    @Unique
+    private void updateGomiButtonsActive(boolean active) {
+        boolean hasApiKey = gomiApiKeyInputBox != null && !gomiApiKeyInputBox.getValue().trim().isEmpty();
+        if (gomiUnbanButton != null) gomiUnbanButton.active = active && hasApiKey;
+        if (gomiBannedButton != null) gomiBannedButton.active = active && hasApiKey;
     }
 
     @Unique
@@ -423,13 +550,22 @@ public class MixinMultiplayerScreen extends Screen {
         int startX = LEFT_MARGIN;
         int buttonsStartY = this.height - (BUTTON_HEIGHT * 2 + BUTTON_GAP + BOTTOM_MARGIN);
 
+        int inputWidth = Math.max(80, Math.min(PROXY_INPUT_WIDTH, this.width - LEFT_MARGIN * 2 - WIDE_BUTTON_WIDTH - BUTTON_GAP));
+        int formY = LEFT_MARGIN;
         if (proxyConnectButton != null) {
-            int proxyInputWidth = Math.max(80, Math.min(PROXY_INPUT_WIDTH, this.width - LEFT_MARGIN * 2 - WIDE_BUTTON_WIDTH - BUTTON_GAP));
             proxyConnectButton.setPosition(LEFT_MARGIN, LEFT_MARGIN);
             if (proxyInputBox != null) {
-                proxyInputBox.setWidth(proxyInputWidth);
+                proxyInputBox.setWidth(inputWidth);
                 proxyInputBox.setPosition(LEFT_MARGIN + WIDE_BUTTON_WIDTH + BUTTON_GAP, LEFT_MARGIN);
             }
+            formY += BUTTON_HEIGHT + BUTTON_GAP;
+        }
+
+        if (gomiUnbanButton != null) gomiUnbanButton.setPosition(LEFT_MARGIN, formY);
+        if (gomiBannedButton != null) gomiBannedButton.setPosition(LEFT_MARGIN + BUTTON_WIDTH + BUTTON_GAP, formY);
+        if (gomiApiKeyInputBox != null) {
+            gomiApiKeyInputBox.setWidth(inputWidth);
+            gomiApiKeyInputBox.setPosition(LEFT_MARGIN + WIDE_BUTTON_WIDTH + BUTTON_GAP, formY);
         }
 
         if (clipboardLoginButton != null) clipboardLoginButton.setPosition(startX, buttonsStartY);
@@ -537,7 +673,8 @@ public class MixinMultiplayerScreen extends Screen {
 
     @Unique
     private int getSavedAccountListTop() {
-        return AdhdReloginerConfig.get().proxyFeaturesEnabled ? LEFT_MARGIN + BUTTON_HEIGHT + BUTTON_GAP : LEFT_MARGIN;
+        int topRows = AdhdReloginerConfig.get().proxyFeaturesEnabled ? 2 : 1;
+        return LEFT_MARGIN + topRows * (BUTTON_HEIGHT + BUTTON_GAP);
     }
 
     @Unique

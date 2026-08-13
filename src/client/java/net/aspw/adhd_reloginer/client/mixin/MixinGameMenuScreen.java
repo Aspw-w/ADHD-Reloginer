@@ -4,6 +4,7 @@ import net.aspw.adhd_reloginer.client.config.AdhdReloginerConfig;
 import net.aspw.adhd_reloginer.client.screen.CreativeInventoryEditorScreen;
 import net.aspw.adhd_reloginer.client.screen.PluginsCheckerScreen;
 import net.aspw.adhd_reloginer.client.util.AltMan;
+import net.aspw.adhd_reloginer.client.util.GomiAltsApi;
 import net.aspw.adhd_reloginer.client.util.LastServerRememberer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
@@ -28,6 +29,10 @@ public class MixinGameMenuScreen extends Screen {
     @Unique
     private static final String MICROSOFT_TEXT = "Relog with MS";
     @Unique
+    private static final String GOMI_UNBAN_TEXT = "Relog Gomi Unban";
+    @Unique
+    private static final String GOMI_BANNED_TEXT = "Relog Gomi Banned";
+    @Unique
     private static final String PLUGINS_CHECKER_TEXT = "Plugins Checker";
     @Unique
     private static final String CREATIVE_EDITOR_TEXT = "Creative Inventory Editor";
@@ -40,6 +45,10 @@ public class MixinGameMenuScreen extends Screen {
     private Button freeAltLoginButton;
     @Unique
     private Button microsoftLoginButton;
+    @Unique
+    private Button gomiUnbanLoginButton;
+    @Unique
+    private Button gomiBannedLoginButton;
     @Unique
     private Button pluginsCheckerButton;
     @Unique
@@ -59,6 +68,8 @@ public class MixinGameMenuScreen extends Screen {
         clipboardLoginButton = null;
         freeAltLoginButton = null;
         microsoftLoginButton = null;
+        gomiUnbanLoginButton = null;
+        gomiBannedLoginButton = null;
         pluginsCheckerButton = null;
         creativeInventoryEditorButton = null;
     }
@@ -71,6 +82,8 @@ public class MixinGameMenuScreen extends Screen {
 
         Minecraft mc = Minecraft.getInstance();
         boolean showRelogButtons = !mc.isLocalServer() && !mc.hasSingleplayerServer();
+        String gomiApiKey = AdhdReloginerConfig.get().gomiAltsApiKey;
+        boolean showGomiRelogButtons = showRelogButtons && gomiApiKey != null && !gomiApiKey.trim().isEmpty();
         boolean showCreativeEditorButton = AdhdReloginerConfig.get().creativeInventoryEditorEnabled
                 && mc.player != null
                 && mc.player.isCreative();
@@ -82,7 +95,9 @@ public class MixinGameMenuScreen extends Screen {
         int buttonHeight = 20;
         int gap = 4;
         int startX = this.width / 2 - (buttonWidth * 2 + gap) / 2;
-        int totalRows = (showRelogButtons ? 3 : 0) + (showCreativeEditorButton ? 1 : 0);
+        int totalRows = (showRelogButtons ? 3 : 0)
+                + (showGomiRelogButtons ? 1 : 0)
+                + (showCreativeEditorButton ? 1 : 0);
         int totalHeight = totalRows * buttonHeight + (totalRows - 1) * gap;
         int startY = this.height - totalHeight - 8;
         int row = 0;
@@ -121,6 +136,27 @@ public class MixinGameMenuScreen extends Screen {
                     }
             ).bounds(startX + buttonWidth + gap, startY + row * (buttonHeight + gap), buttonWidth, buttonHeight).build());
             row++;
+
+            if (showGomiRelogButtons) {
+                gomiUnbanLoginButton = this.addRenderableWidget(Button.builder(
+                        Component.literal(GOMI_UNBAN_TEXT),
+                        button -> {
+                            if (!isLoggingIn) {
+                                performGomiRelog(GomiAltsApi.Pool.UNBAN, gomiUnbanLoginButton, GOMI_UNBAN_TEXT);
+                            }
+                        }
+                ).bounds(startX, startY + row * (buttonHeight + gap), buttonWidth, buttonHeight).build());
+
+                gomiBannedLoginButton = this.addRenderableWidget(Button.builder(
+                        Component.literal(GOMI_BANNED_TEXT),
+                        button -> {
+                            if (!isLoggingIn) {
+                                performGomiRelog(GomiAltsApi.Pool.BANNED, gomiBannedLoginButton, GOMI_BANNED_TEXT);
+                            }
+                        }
+                ).bounds(startX + buttonWidth + gap, startY + row * (buttonHeight + gap), buttonWidth, buttonHeight).build());
+                row++;
+            }
 
             pluginsCheckerButton = this.addRenderableWidget(Button.builder(
                     Component.literal(PLUGINS_CHECKER_TEXT),
@@ -195,6 +231,29 @@ public class MixinGameMenuScreen extends Screen {
     }
 
     @Unique
+    private void performGomiRelog(GomiAltsApi.Pool pool, Button targetButton, String defaultText) {
+        String apiKey = AdhdReloginerConfig.get().gomiAltsApiKey;
+        beginLogin(targetButton, "Buying...");
+
+        new Thread(() -> {
+            try {
+                String token = GomiAltsApi.purchaseToken(apiKey, pool);
+                boolean success = AltMan.loginWithToken(token, true);
+                minecraft.execute(() -> {
+                    if (success) {
+                        endLoginSuccessAndReconnect();
+                    } else {
+                        endLoginFailed(targetButton, defaultText);
+                    }
+                });
+            } catch (Exception exception) {
+                minecraft.execute(() -> endLoginFailed(targetButton, defaultText));
+                exception.printStackTrace();
+            }
+        }, "relog-gomialts").start();
+    }
+
+    @Unique
     private void beginLogin(Button targetButton, String loadingText) {
         isLoggingIn = true;
         setRelogButtonsActive(false);
@@ -236,6 +295,8 @@ public class MixinGameMenuScreen extends Screen {
         if (clipboardLoginButton != null) clipboardLoginButton.active = active;
         if (freeAltLoginButton != null) freeAltLoginButton.active = active;
         if (microsoftLoginButton != null) microsoftLoginButton.active = active && !AltMan.isMicrosoftLoginInProgress();
+        if (gomiUnbanLoginButton != null) gomiUnbanLoginButton.active = active;
+        if (gomiBannedLoginButton != null) gomiBannedLoginButton.active = active;
         if (pluginsCheckerButton != null) pluginsCheckerButton.active = active;
         if (creativeInventoryEditorButton != null) {
             creativeInventoryEditorButton.active = active
