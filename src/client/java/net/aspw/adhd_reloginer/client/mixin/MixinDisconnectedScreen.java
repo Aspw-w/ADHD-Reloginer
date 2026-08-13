@@ -47,9 +47,9 @@ public class MixinDisconnectedScreen extends Screen {
     @Unique
     private static final String MICROSOFT_LOGIN_TEXT = "Relog with MS";
     @Unique
-    private static final String GOMI_UNBAN_TEXT = "Gomi Unban";
+    private static final String GOMI_UNBAN_TEXT = "Relog with Gomi Unbanned";
     @Unique
-    private static final String GOMI_BANNED_TEXT = "Gomi Banned";
+    private static final String GOMI_BANNED_TEXT = "Relog with Gomi Banned";
 
     @Unique
     private Button reconnectButton;

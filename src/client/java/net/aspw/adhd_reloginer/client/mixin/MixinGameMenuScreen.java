@@ -29,7 +29,7 @@ public class MixinGameMenuScreen extends Screen {
     @Unique
     private static final String MICROSOFT_TEXT = "Relog with MS";
     @Unique
-    private static final String GOMI_UNBAN_TEXT = "Relog Gomi Unban";
+    private static final String GOMI_UNBAN_TEXT = "Relog Gomi Unbanned";
     @Unique
     private static final String GOMI_BANNED_TEXT = "Relog Gomi Banned";
     @Unique

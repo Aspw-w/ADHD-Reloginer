@@ -68,7 +68,7 @@ public class MixinMultiplayerScreen extends Screen {
     @Unique
     private static final String RESTORE_TEXT = "Restore";
     @Unique
-    private static final String GOMI_UNBAN_TEXT = "Gomi Unban";
+    private static final String GOMI_UNBAN_TEXT = "Gomi Unbanned";
     @Unique
     private static final String GOMI_BANNED_TEXT = "Gomi Banned";
 
