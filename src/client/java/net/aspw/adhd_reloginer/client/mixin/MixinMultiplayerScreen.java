@@ -1,5 +1,6 @@
 package net.aspw.adhd_reloginer.client.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.aspw.adhd_reloginer.client.config.AdhdReloginerConfig;
 import net.aspw.adhd_reloginer.client.util.AltMan;
 import net.aspw.adhd_reloginer.client.util.GomiAltsApi;
@@ -268,7 +269,7 @@ public class MixinMultiplayerScreen extends Screen {
 
         if (button.shouldTakeFocusAfterInteraction()) {
             this.setFocused(button);
-            if (event.button() == 0) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 this.setDragging(true);
             }
         }
@@ -287,7 +288,7 @@ public class MixinMultiplayerScreen extends Screen {
 
         if (gomiApiKeyInputBox.shouldTakeFocusAfterInteraction()) {
             this.setFocused(gomiApiKeyInputBox);
-            if (event.button() == 0) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 this.setDragging(true);
             }
         }
@@ -617,7 +618,7 @@ public class MixinMultiplayerScreen extends Screen {
 
     @Unique
     private boolean handleSavedMicrosoftAccountClick(MouseButtonEvent event, boolean dblClick) {
-        if (event.button() != 0 || savedMicrosoftAccounts.isEmpty()) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || savedMicrosoftAccounts.isEmpty()) {
             return false;
         }
 

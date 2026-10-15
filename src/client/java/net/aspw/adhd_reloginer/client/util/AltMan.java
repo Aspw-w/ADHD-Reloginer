@@ -7,10 +7,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
-import com.mojang.authlib.Environment;
 import com.mojang.authlib.minecraft.UserApiService;
-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
-import com.mojang.authlib.yggdrasil.FriendsService;
+import com.mojang.authlib.services.FriendsService;
+import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import com.mojang.authlib.services.response.discovery.Discovery;
+import com.mojang.authlib.services.response.discovery.DiscoveryResponse;
+import com.mojang.authlib.services.response.discovery.Endpoint;
+import com.mojang.authlib.services.response.discovery.Endpoints;
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.util.UndashedUuid;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -39,6 +43,7 @@ import org.apache.http.util.EntityUtils;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
+import java.lang.reflect.Constructor;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URI;
@@ -55,6 +60,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class AltMan {
 
@@ -74,12 +80,10 @@ public class AltMan {
     private static final long SAVED_ACCESS_TOKEN_TTL_MS = 24L * 60L * 60L * 1000L;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final Path MICROSOFT_ACCOUNTS_PATH = FabricLoader.getInstance().getConfigDir().resolve("adhd_reloginer_ms_accounts.json");
-    private static final Environment ALTENING_ENVIRONMENT = new Environment(
-            "http://sessionserver.thealtening.com",
-            "http://authserver.thealtening.com",
-            "https://api.mojang.com",
-            "The Altening"
-    );
+    private static final String ALTENING_SESSION_HOST = "http://sessionserver.thealtening.com";
+    private static final String ALTENING_SERVICES_HOST = "http://authserver.thealtening.com";
+    private static final String ALTENING_PROFILES_HOST = "https://api.mojang.com";
+    private static final DiscoveryResponse ALTENING_DISCOVERY = createAlteningDiscovery();
 
     private static UUID cachedUuid = null;
     private static String cachedUsername = null;
@@ -226,7 +230,7 @@ public class AltMan {
                 + "&redirect_uri=" + encodeQueryParam(redirectUri)
                 + "&scope=" + encodeQueryParam("XboxLive.signin offline_access openid profile")
                 + "&prompt=select_account";
-        Util.getPlatform().openUri(URI.create(authUrl));
+        Blaze3D.openUri(URI.create(authUrl));
         return true;
     }
 
@@ -742,7 +746,7 @@ public class AltMan {
         }
     }
 
-    private static void applySession(String username, String uuid, String accessToken, YggdrasilAuthenticationService authService) {
+    private static void applySession(String username, String uuid, String accessToken, MinecraftServicesDiscoveryService authService) {
         Minecraft mc = Minecraft.getInstance();
         cacheCurrentSessionIfNeeded(mc);
 
@@ -791,12 +795,56 @@ public class AltMan {
         }
     }
 
-    private static YggdrasilAuthenticationService createMojangAuthService() {
-        return new YggdrasilAuthenticationService(Proxy.NO_PROXY);
+    private static MinecraftServicesDiscoveryService createMojangAuthService() {
+        return MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY);
     }
 
-    private static YggdrasilAuthenticationService createAlteningAuthService() {
-        return new YggdrasilAuthenticationService(Proxy.NO_PROXY, ALTENING_ENVIRONMENT);
+    private static MinecraftServicesDiscoveryService createAlteningAuthService() {
+        // authlib only resolves endpoints through a discovery document, and its constructor that accepts one is private.
+        try {
+            Constructor<MinecraftServicesDiscoveryService> constructor = MinecraftServicesDiscoveryService.class
+                    .getDeclaredConstructor(Proxy.class, boolean.class, Supplier.class);
+            constructor.setAccessible(true);
+            Supplier<DiscoveryResponse> discoverySupplier = () -> ALTENING_DISCOVERY;
+            return constructor.newInstance(Proxy.NO_PROXY, true, discoverySupplier);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to create The Altening auth service", e);
+        }
+    }
+
+    // Same host layout as the old authlib Environment: session -> session host, Minecraft services -> services host, profiles -> Mojang API.
+    private static DiscoveryResponse createAlteningDiscovery() {
+        Endpoints authentication = new Endpoints(Map.of(
+                "getPublicKeys", new Endpoint(ALTENING_SERVICES_HOST + "/publickeys"),
+                "loginXbox", new Endpoint(ALTENING_SERVICES_HOST + "/authentication/login_with_xbox")
+        ));
+        Endpoints session = new Endpoints(Map.of(
+                "getProfileById", new Endpoint(ALTENING_SESSION_HOST + "/session/minecraft/profile/{profileId}"),
+                "verify", new Endpoint(ALTENING_SESSION_HOST + "/session/minecraft/hasJoined"),
+                "join", new Endpoint(ALTENING_SESSION_HOST + "/session/minecraft/join")
+        ));
+        Endpoints player = new Endpoints(Map.of(
+                "updatePresence", new Endpoint(ALTENING_SERVICES_HOST + "/presence"),
+                "sendReport", new Endpoint(ALTENING_SERVICES_HOST + "/player/report"),
+                "getAttributes", new Endpoint(ALTENING_SERVICES_HOST + "/player/attributes"),
+                "getFriends", new Endpoint(ALTENING_SERVICES_HOST + "/friends"),
+                "getCertificates", new Endpoint(ALTENING_SERVICES_HOST + "/player/certificates"),
+                "updateAttributes", new Endpoint(ALTENING_SERVICES_HOST + "/player/attributes"),
+                "updateFriends", new Endpoint(ALTENING_SERVICES_HOST + "/friends"),
+                "getBlocklist", new Endpoint(ALTENING_SERVICES_HOST + "/privacy/blocklist")
+        ));
+        Endpoints profiles = new Endpoints(Map.of(
+                "getManyByName", new Endpoint(ALTENING_PROFILES_HOST + "/profiles/minecraft"),
+                "getByName", new Endpoint(ALTENING_PROFILES_HOST + "/users/profiles/minecraft/{name}"),
+                "getTexture", new Endpoint(null, List.of(
+                        "https://textures.minecraft.net/texture/{textureId}",
+                        "http://textures.minecraft.net/texture/{textureId}"
+                ))
+        ));
+        Endpoints telemetry = new Endpoints(Map.of(
+                "sendEvents", new Endpoint(ALTENING_SERVICES_HOST + "/events")
+        ));
+        return new DiscoveryResponse("thealtening", "minecraft", new Discovery("minecraft", authentication, session, player, profiles, telemetry));
     }
 
     private static boolean hasCachedSession() {

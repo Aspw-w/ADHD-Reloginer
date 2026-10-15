@@ -1,5 +1,6 @@
 package net.aspw.adhd_reloginer.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.aspw.adhd_reloginer.client.util.PluginsChecker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -161,7 +162,7 @@ public final class PluginsCheckerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean dblClick) {
-        if (event.button() == 0 && this.handleScrollbarClick(event.x(), event.y(), true)) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.handleScrollbarClick(event.x(), event.y(), true)) {
             return true;
         }
         return super.mouseClicked(event, dblClick);
