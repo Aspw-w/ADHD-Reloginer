@@ -136,7 +136,7 @@ public final class CreativeInventoryEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         this.extractTransparentBackground(context);
 
         int left = this.adhd_reloginer$getPanelLeft();
@@ -168,7 +168,7 @@ public final class CreativeInventoryEditorScreen extends Screen {
             context.text(this.font, this.statusMessage, rightColumnX, top + 225, this.statusColor);
         }
 
-        super.extractRenderState(context, mouseX, mouseY, tickDelta);
+        super.extractRenderState(context);
     }
 
     @Override
@@ -499,11 +499,11 @@ public final class CreativeInventoryEditorScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
             ItemStack stack = CreativeInventoryEditorScreen.this.adhd_reloginer$getStack(this.inventorySlot);
             int outlineColor = this.inventorySlot == CreativeInventoryEditorScreen.this.selectedSlot
                     ? 0xFFE0C341
-                    : this.isHoveredOrFocused()
+                    : (this.isHovered() || this.isFocused())
                     ? 0xFFFFFFFF
                     : 0xFF5B6674;
 
@@ -514,7 +514,7 @@ public final class CreativeInventoryEditorScreen extends Screen {
                 context.item(stack, this.getX() + 1, this.getY() + 1);
                 context.itemDecorations(CreativeInventoryEditorScreen.this.font, stack, this.getX() + 1, this.getY() + 1);
                 if (this.isHovered()) {
-                    context.setTooltipForNextFrame(CreativeInventoryEditorScreen.this.font, stack, mouseX, mouseY);
+                    context.setTooltipForNextFrame(CreativeInventoryEditorScreen.this.font, stack, context.mouseX(), context.mouseY());
                 }
             }
         }

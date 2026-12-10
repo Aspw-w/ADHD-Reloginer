@@ -2,6 +2,7 @@ package net.aspw.adhd_reloginer.client.mixin;
 
 import com.mojang.authlib.minecraft.UserApiService;
 import com.mojang.authlib.services.ProfileResult;
+import com.mojang.authlib.services.signaling.MinecraftServicesSignalingService;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -38,6 +39,13 @@ public interface IMinecraftClient {
     @Mutable
     @Accessor("remoteFriendListUpdateHandler")
     void setRemoteFriendListUpdateHandler(RemoteFriendListUpdateHandler remoteFriendListUpdateHandler);
+
+    @Accessor("signalingClient")
+    MinecraftServicesSignalingService getSignalingClient();
+
+    @Mutable
+    @Accessor("signalingClient")
+    void setSignalingClient(MinecraftServicesSignalingService signalingClient);
 
     @Mutable
     @Accessor("reportingContext")

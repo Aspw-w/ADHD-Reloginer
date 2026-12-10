@@ -98,9 +98,9 @@ public final class AdhdReloginerConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         this.extractTransparentBackground(context);
-        super.extractRenderState(context, mouseX, mouseY, tickDelta);
+        super.extractRenderState(context);
         context.centeredText(this.font, this.title, this.width / 2, 20, 0xFFFFFF);
         context.centeredText(this.font, Component.translatable("adhd_reloginer.config.subtitle"), this.width / 2, 34, 0xA0A0A0);
     }

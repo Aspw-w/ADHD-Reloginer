@@ -1,9 +1,13 @@
 package net.aspw.adhd_reloginer.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.aspw.adhd_reloginer.client.creative.ExtendedCreativeHotbar;
 import net.aspw.adhd_reloginer.client.config.AdhdReloginerConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.HotbarManager;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -27,7 +31,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +51,7 @@ public abstract class MixinCreativeInventoryScreen extends AbstractContainerScre
         super(handler, inventory, title);
     }
 
-    @Inject(method = "selectTab", at = @At("TAIL"))
+    @Inject(method = "showTab", at = @At("TAIL"), require = 1)
     private void adhd_reloginer$extendSavedHotbarTab(CreativeModeTab group, CallbackInfo ci) {
         if (!AdhdReloginerConfig.get().extendedSavedHotbarsEnabled
                 || group.getType() != CreativeModeTab.Type.HOTBAR
@@ -62,8 +65,9 @@ public abstract class MixinCreativeInventoryScreen extends AbstractContainerScre
         this.menu.scrollTo(0.0F);
     }
 
-    @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
-    private void adhd_reloginer$handleSavedHotbarClicks(Slot slot, int slotId, int button, ContainerInput actionType, CallbackInfo ci) {
+    @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true, require = 1)
+    private void adhd_reloginer$handleSavedHotbarClicks(SlotWidget slotWidget, int slotId, int button, ContainerInput actionType, CallbackInfo ci) {
+        Slot slot = slotWidget == null ? null : slotWidget.slot();
         if (!AdhdReloginerConfig.get().extendedSavedHotbarsEnabled
                 || !this.adhd_reloginer$isRightCtrlDown()
                 || !this.adhd_reloginer$isSavedHotbarSlot(slot)) {
@@ -87,25 +91,23 @@ public abstract class MixinCreativeInventoryScreen extends AbstractContainerScre
         }
     }
 
-    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true)
-    private void adhd_reloginer$addSavedHotbarTooltip(ItemStack stack, CallbackInfoReturnable<List<Component>> cir) {
-        if (!AdhdReloginerConfig.get().extendedSavedHotbarsEnabled || !this.adhd_reloginer$isSavedHotbarSlot(this.hoveredSlot)) {
-            return;
+    @WrapOperation(method = "lambda$new$4", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/components/Tooltip;createForItem(Ljava/util/List;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/client/gui/components/Tooltip;"),
+            require = 2)
+    private Tooltip adhd_reloginer$addSavedHotbarTooltip(List<Component> lines, ItemStack stack, Operation<Tooltip> original, Slot slot) {
+        int hotbarIndex = this.adhd_reloginer$getDisplayedHotbarIndex(slot);
+        if (!AdhdReloginerConfig.get().extendedSavedHotbarsEnabled || hotbarIndex < 0) {
+            return original.call(lines, stack);
         }
 
-        int hotbarIndex = this.adhd_reloginer$getDisplayedHotbarIndex(this.hoveredSlot);
-        if (hotbarIndex < 0) {
-            return;
-        }
-
-        List<Component> tooltip = new ArrayList<>(cir.getReturnValue());
+        List<Component> tooltip = new ArrayList<>(lines);
         if (!(stack.is(Items.PAPER) && stack.get(DataComponents.CREATIVE_SLOT_LOCK) != null)) {
             tooltip.add(Component.literal(""));
         }
         tooltip.add(Component.translatable("adhd_reloginer.hotbar.slot", hotbarIndex + 1).withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.translatable("adhd_reloginer.hotbar.tooltip.load_click").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("adhd_reloginer.hotbar.tooltip.save_click").withStyle(ChatFormatting.GRAY));
-        cir.setReturnValue(tooltip);
+        return original.call(tooltip, stack);
     }
 
     @Unique

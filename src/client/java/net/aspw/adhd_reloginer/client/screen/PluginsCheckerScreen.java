@@ -84,7 +84,7 @@ public final class PluginsCheckerScreen extends Screen {
                     }
             ).bounds(0, 0, PANEL_WIDTH - 60, ROW_HEIGHT).build());
             rowButton.active = false;
-            rowButton.visible = false;
+            rowButton.setVisible(false);
             this.pluginRowButtons.add(rowButton);
         }
         this.layoutButtons();
@@ -114,7 +114,7 @@ public final class PluginsCheckerScreen extends Screen {
             }
         }
         if (this.noResultButton != null) {
-            this.noResultButton.visible = this.filteredPlugins(snapshot).isEmpty() && !snapshot.checking();
+            this.noResultButton.setVisible(this.filteredPlugins(snapshot).isEmpty() && !snapshot.checking());
         }
         this.updatePluginRows(snapshot);
 
@@ -125,7 +125,7 @@ public final class PluginsCheckerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         this.extractTransparentBackground(context);
 
         int left = this.getPanelLeft();
@@ -143,9 +143,9 @@ public final class PluginsCheckerScreen extends Screen {
 
         context.fill(listLeft, listTop, listLeft + listWidth, listTop + listHeight, 0xAA05070A);
         context.outline(listLeft, listTop, listWidth, listHeight, 0xFF2A313A);
-        this.renderScrollbar(context, mouseX, mouseY);
+        this.renderScrollbar(context, context.mouseX(), context.mouseY());
 
-        super.extractRenderState(context, mouseX, mouseY, tickDelta);
+        super.extractRenderState(context);
     }
 
     @Override
@@ -256,7 +256,7 @@ public final class PluginsCheckerScreen extends Screen {
             Button rowButton = this.pluginRowButtons.get(i);
             int pluginIndex = this.scrollOffset + i;
             if (pluginIndex >= plugins.size()) {
-                rowButton.visible = false;
+                rowButton.setVisible(false);
                 rowButton.setMessage(Component.empty());
                 continue;
             }
@@ -264,7 +264,7 @@ public final class PluginsCheckerScreen extends Screen {
             String plugin = plugins.get(pluginIndex);
             boolean antiCheat = antiCheats.stream().anyMatch(plugin::equalsIgnoreCase);
             String label = (antiCheat ? "AC-" : "") + plugin;
-            rowButton.visible = true;
+            rowButton.setVisible(true);
             rowButton.setMessage(Component.literal(this.trimToWidth(label, width)));
         }
     }

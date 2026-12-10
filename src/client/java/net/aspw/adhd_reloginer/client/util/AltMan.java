@@ -14,12 +14,14 @@ import com.mojang.authlib.services.response.discovery.Discovery;
 import com.mojang.authlib.services.response.discovery.DiscoveryResponse;
 import com.mojang.authlib.services.response.discovery.Endpoint;
 import com.mojang.authlib.services.response.discovery.Endpoints;
+import com.mojang.authlib.services.signaling.MinecraftServicesSignalingService;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.util.UndashedUuid;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.aspw.adhd_reloginer.client.mixin.IMinecraftClient;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.social.PlayerSocialManager;
@@ -129,12 +131,12 @@ public class AltMan {
 
             if (isAlteningToken(normalizedToken)) {
                 LoginResult loginResult = loginWithAlteningToken(normalizedToken);
-                applySession(loginResult.getUsername(), loginResult.getUuid(), loginResult.getAccessToken(), createAlteningAuthService());
+                applySession(loginResult.getUsername(), loginResult.getUuid(), loginResult.getAccessToken(), createAlteningAuthService(), false);
                 return true;
             }
 
             String[] profileToken = getProfileInfo(normalizedToken);
-            applySession(profileToken[0], profileToken[1], normalizedToken, createMojangAuthService());
+            applySession(profileToken[0], profileToken[1], normalizedToken, createMojangAuthService(), true);
             if (saveMicrosoftAccessToken) {
                 saveMicrosoftAccessToken(profileToken[0], profileToken[1], normalizedToken);
             }
@@ -147,7 +149,7 @@ public class AltMan {
     public static LoginResult loginWithFreeAlt() throws Exception {
         String freeAltToken = fetchFreeAltToken();
         LoginResult loginResult = loginWithAlteningToken(freeAltToken);
-        applySession(loginResult.getUsername(), loginResult.getUuid(), loginResult.getAccessToken(), createAlteningAuthService());
+        applySession(loginResult.getUsername(), loginResult.getUuid(), loginResult.getAccessToken(), createAlteningAuthService(), false);
         return loginResult;
     }
 
@@ -300,7 +302,7 @@ public class AltMan {
                         throw new IllegalStateException("Saved Microsoft access token expired");
                     }
                     result = getMinecraftProfile(account.accessToken);
-                    applySession(result.getUsername(), result.getUuid(), result.getAccessToken(), createMojangAuthService());
+                    applySession(result.getUsername(), result.getUuid(), result.getAccessToken(), createMojangAuthService(), true);
                 } else {
                     result = loginWithMicrosoftAuthToken(new MicrosoftAuthToken("", account.refreshToken), false);
                     updateSavedMicrosoftAccountToken(result.getUsername(), result.getUuid(), account.uuid, result.getAccessToken(), null);
@@ -326,7 +328,7 @@ public class AltMan {
         }
 
         try {
-            applySession(cachedUsername, UndashedUuid.toString(cachedUuid), cachedToken, createMojangAuthService());
+            applySession(cachedUsername, UndashedUuid.toString(cachedUuid), cachedToken, createMojangAuthService(), true);
             return true;
         } catch (Exception ignored) {
             return false;
@@ -449,7 +451,7 @@ public class AltMan {
         }
 
         LoginResult loginResult = getMinecraftProfile(minecraftAccessToken);
-        applySession(loginResult.getUsername(), loginResult.getUuid(), loginResult.getAccessToken(), createMojangAuthService());
+        applySession(loginResult.getUsername(), loginResult.getUuid(), loginResult.getAccessToken(), createMojangAuthService(), true);
 
         if (saveAccount) {
             saveMicrosoftAccount(loginResult.getUsername(), loginResult.getUuid(), renewedToken.refreshToken());
@@ -746,11 +748,16 @@ public class AltMan {
         }
     }
 
-    private static void applySession(String username, String uuid, String accessToken, MinecraftServicesDiscoveryService authService) {
+    private static void applySession(String username, String uuid, String accessToken, MinecraftServicesDiscoveryService authService, boolean supportsSignaling) {
         Minecraft mc = Minecraft.getInstance();
         cacheCurrentSessionIfNeeded(mc);
 
         IMinecraftClient minecraftClientAccessor = (IMinecraftClient) mc;
+        MinecraftServicesSignalingService previousSignalingClient = minecraftClientAccessor.getSignalingClient();
+        if (previousSignalingClient != null) {
+            previousSignalingClient.close();
+            minecraftClientAccessor.setSignalingClient(null);
+        }
         User session = new User(username, UndashedUuid.fromStringLenient(uuid), accessToken, Optional.empty(), Optional.empty());
         minecraftClientAccessor.setSession(session);
         minecraftClientAccessor.setApiServices(Services.create(authService, mc.gameDirectory));
@@ -774,6 +781,13 @@ public class AltMan {
             }
             minecraftClientAccessor.setProfileKeys(ProfileKeyPairManager.create(apiService, session, mc.gameDirectory.toPath()));
             minecraftClientAccessor.setAbuseReportContext(ReportingContext.create(ReportEnvironment.local(), apiService));
+            if (supportsSignaling && !mc.isOfflineDeveloperMode()) {
+                MinecraftServicesSignalingService signalingClient = authService.createSignalingService(session.getAccessToken());
+                signalingClient.addPresenceListener(playerSocialManager.getPresenceHandler()::updatePresenceWith);
+                signalingClient.addFriendsListener(update -> friendListUpdateHandler.applyFriendUpdate(update.updateType(), update.friendDto()));
+                minecraftClientAccessor.setSignalingClient(signalingClient);
+                signalingClient.start();
+            }
         } catch (Exception ignored) {
         }
         minecraftClientAccessor.setGameProfileFuture(CompletableFuture.supplyAsync(() -> mc.services().sessionService().fetchProfile(mc.getUser().getProfileId(), true), Util.ioPool()));
@@ -796,17 +810,17 @@ public class AltMan {
     }
 
     private static MinecraftServicesDiscoveryService createMojangAuthService() {
-        return MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY);
+        return MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY, SharedConstants.getCurrentVersion().id());
     }
 
     private static MinecraftServicesDiscoveryService createAlteningAuthService() {
         // authlib only resolves endpoints through a discovery document, and its constructor that accepts one is private.
         try {
             Constructor<MinecraftServicesDiscoveryService> constructor = MinecraftServicesDiscoveryService.class
-                    .getDeclaredConstructor(Proxy.class, boolean.class, Supplier.class);
+                    .getDeclaredConstructor(Proxy.class, boolean.class, Supplier.class, String.class);
             constructor.setAccessible(true);
             Supplier<DiscoveryResponse> discoverySupplier = () -> ALTENING_DISCOVERY;
-            return constructor.newInstance(Proxy.NO_PROXY, true, discoverySupplier);
+            return constructor.newInstance(Proxy.NO_PROXY, true, discoverySupplier, SharedConstants.getCurrentVersion().id());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Failed to create The Altening auth service", e);
         }
@@ -844,7 +858,8 @@ public class AltMan {
         Endpoints telemetry = new Endpoints(Map.of(
                 "sendEvents", new Endpoint(ALTENING_SERVICES_HOST + "/events")
         ));
-        return new DiscoveryResponse("thealtening", "minecraft", new Discovery("minecraft", authentication, session, player, profiles, telemetry));
+        Endpoints signaling = new Endpoints(Map.of());
+        return new DiscoveryResponse("thealtening", "minecraft", new Discovery("minecraft", authentication, session, player, profiles, telemetry, signaling));
     }
 
     private static boolean hasCachedSession() {

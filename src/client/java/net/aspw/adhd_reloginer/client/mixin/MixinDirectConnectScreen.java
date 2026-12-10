@@ -222,7 +222,7 @@ public class MixinDirectConnectScreen extends Screen {
     private boolean handleGomiButtonClick(Button button, MouseButtonEvent event, boolean dblClick) {
         if (button == null
                 || !button.active
-                || !button.visible
+                || !button.isVisible()
                 || !button.isMouseOver(event.x(), event.y())
                 || !button.mouseClicked(event, dblClick)) {
             return false;

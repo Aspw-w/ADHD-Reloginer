@@ -59,14 +59,14 @@ dependencies {
     include "commons-logging:commons-logging:1.4.0"
     include "commons-codec:commons-codec:1.22.0"
 
-    implementation("io.netty:netty-codec-socks:4.2.15.Final") {
+    implementation("io.netty:netty-codec-socks:4.2.19.Final") {
         transitive = false
     }
-    implementation("io.netty:netty-handler-proxy:4.2.15.Final") {
+    implementation("io.netty:netty-handler-proxy:4.2.19.Final") {
         transitive = false
     }
-    include "io.netty:netty-codec-socks:4.2.15.Final"
-    include "io.netty:netty-handler-proxy:4.2.15.Final"
+    include "io.netty:netty-codec-socks:4.2.19.Final"
+    include "io.netty:netty-handler-proxy:4.2.19.Final"
     proguard "com.guardsquare:proguard-base:7.9.0"
 }
 

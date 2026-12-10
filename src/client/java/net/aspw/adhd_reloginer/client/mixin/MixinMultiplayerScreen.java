@@ -239,9 +239,9 @@ public class MixinMultiplayerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta) {
-        super.extractRenderState(context, mouseX, mouseY, tickDelta);
-        renderSavedMicrosoftAccounts(context, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
+        renderSavedMicrosoftAccounts(context, context.mouseX(), context.mouseY());
     }
 
     @Override
@@ -261,7 +261,7 @@ public class MixinMultiplayerScreen extends Screen {
     private boolean handleGomiButtonClick(Button button, MouseButtonEvent event, boolean dblClick) {
         if (button == null
                 || !button.active
-                || !button.visible
+                || !button.isVisible()
                 || !button.isMouseOver(event.x(), event.y())
                 || !button.mouseClicked(event, dblClick)) {
             return false;
